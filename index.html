@@ -730,10 +730,78 @@
         transition-duration: .01ms !important;
       }
     }
+
+
+    /* V2: unnecessary but important enhancements */
+    .progress-rail {
+      position: fixed; z-index: 60; top: 0; left: 0; right: 0; height: 3px;
+      background: transparent; pointer-events: none;
+    }
+    .progress-bar { width: 0; height: 100%; background: var(--rust); transition: width .1s linear; }
+
+    .brand-mark { transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+    .brand:hover .brand-mark { transform: rotate(90deg) scale(1.08); }
+
+    .hero { position: relative; overflow: hidden; }
+    .hero::after {
+      content: "♥"; position: absolute; z-index: -1; right: 18px; bottom: 18px;
+      color: var(--sage-dark); font-size: clamp(7rem, 24vw, 14rem); line-height: 1;
+      transform: rotate(12deg); transform-origin: center; opacity: .42; pointer-events: none;
+    }
+
+    @media (min-width: 700px) {
+      .hero::after { right: 28px; bottom: 22px; }
+    }
+
+    .mission-card { overflow: hidden; transform: translateZ(0); }
+    .mission-card::before {
+      content: ""; position: absolute; inset: 0; opacity: 0; pointer-events: none;
+      background: radial-gradient(circle at var(--mx,50%) var(--my,50%), rgba(255,253,245,.9), transparent 42%);
+      transition: opacity .2s;
+    }
+    .mission-card:hover::before { opacity: .38; }
+    .mission-card > * { position: relative; z-index: 1; }
+
+    .plan-meter { margin: 0 0 14px; }
+    .plan-meter-track { height: 7px; border: 1px solid var(--line); background: var(--paper); overflow: hidden; }
+    .plan-meter-fill { width: 0; height: 100%; background: var(--moss); transition: width .35s ease; }
+    .plan-meter-copy { display:flex; justify-content:space-between; gap:12px; margin-top:7px; color:var(--muted); font:9px/1.5 var(--mono); }
+
+    .verdict {
+      margin-top: 16px; padding: 16px; border: 1px dashed var(--moss); border-radius: 5px;
+      background: linear-gradient(135deg, var(--sage), var(--card));
+    }
+    .verdict h3 { margin: 6px 0 7px; color: var(--forest); font-size: 18px; letter-spacing: -.03em; }
+    .verdict p { margin:0; color:#59614f; font-size:12px; line-height:1.65; }
+
+    .stamp {
+      display:inline-block; margin-top:12px; padding:7px 10px; border:2px solid var(--rust); border-radius:3px;
+      color:var(--rust); font:500 10px var(--mono); letter-spacing:.08em; transform:rotate(-2deg);
+    }
+
+    .confetti-piece { position:fixed; z-index:100; top:-20px; width:8px; height:12px; border-radius:1px; pointer-events:none; animation:confetti-fall 1.8s ease-in forwards; }
+    @keyframes confetti-fall { to { transform: translate3d(var(--drift), 105vh, 0) rotate(720deg); opacity:.1; } }
+
+    .geoff-corner {
+      position: fixed; z-index: 40; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
+      width: 46px; height: 46px; border: 1px solid var(--line); border-radius: 50%; background: var(--card);
+      display:grid; place-items:center; font-size:23px; box-shadow:0 5px 18px rgba(44,68,51,.12);
+      transition: transform .2s; cursor:pointer;
+    }
+    .geoff-corner:hover { transform: translateY(-3px) rotate(5deg); }
+    .geoff-corner[data-mood="approved"] { background:var(--sage); }
+
+    @media (max-width: 520px) {
+      .date-modes { grid-template-columns: 1fr; }
+      .mode span { min-height: 62px; flex-direction: row; justify-content:flex-start; padding-inline:14px; }
+      .geoff-corner { width:42px; height:42px; font-size:20px; }
+    }
+
   </style>
 </head>
 
 <body>
+  <div class="progress-rail" aria-hidden="true"><div class="progress-bar" id="progressBar"></div></div>
   <header class="topbar wrap">
     <a class="brand" href="#top">
       <span class="brand-mark" aria-hidden="true">✳</span>
@@ -959,6 +1027,11 @@
 
           <div class="form-layout">
             <div class="summary-sticky">
+              <div class="plan-meter" aria-hidden="true">
+                <div class="plan-meter-track"><div class="plan-meter-fill" id="planMeterFill"></div></div>
+                <div class="plan-meter-copy"><span>PLAN COMPLETENESS</span><span id="planMeterLabel">0% · pure speculation</span></div>
+              </div>
+
               <div class="summary" aria-live="polite">
                 <div class="summary-top">
                   <h3>THE PLAN SO FAR</h3>
@@ -984,6 +1057,13 @@
                   maxlength="80" placeholder="Amy (probably)"
                   autocomplete="name">
               </label>
+
+              <div class="verdict" id="planVerdict">
+                <p class="eyebrow">Current situation</p>
+                <h3 id="verdictTitle">NOT MUCH OF A PLAN YET</h3>
+                <p id="verdictCopy">Pick a couple things n when you might be free and we're basically sorted lol</p>
+                <span class="stamp" id="verdictStamp">TBC</span>
+              </div>
 
               <div class="submit-wrap">
                 <button class="btn" type="submit" id="submitButton">
@@ -1019,6 +1099,7 @@
     </div>
   </footer>
 
+  <button class="geoff-corner" id="geoffButton" type="button" aria-label="Consult Geoff" title="Consult Geoff">🐈</button>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>
@@ -1084,6 +1165,49 @@
         return "Not decided";
       }
 
+      function updatePlanMeter() {
+        const selected = selectedMissions();
+        let score = Math.min(selected.length, 2) * 20;
+        if (getDatePreference()) score += 25;
+        if (getDatePreference() !== "specific" || preferredDate.value) score += getDatePreference() ? 10 : 0;
+        if ($("#notes").value.trim()) score += 10;
+        if ($("#senderName").value.trim()) score += 15;
+        score = Math.min(score, 100);
+
+        $("#planMeterFill").style.width = `${score}%`;
+        const label = score < 25 ? "pure speculation" : score < 55 ? "forming a thought" : score < 85 ? "suspiciously organised" : "basically a military op";
+        $("#planMeterLabel").textContent = `${score}% · ${label}`;
+
+        const vibe = $("#energy").value;
+        let title = "NOT MUCH OF A PLAN YET";
+        let copy = "Pick a couple things n when you might be free and we're basically sorted lol";
+        let stamp = "TBC";
+        if (selected.length && getDatePreference()) {
+          title = vibe === "Chaos" ? "YEAH THIS'LL DO" : selected.length >= 3 ? "WE'RE DOING A LOT APPARENTLY" : "OKAY WE HAVE A PLAN";
+          copy = selected.length >= 3
+            ? "Bit ambitious picking all that but fuck it, we can just see what we fancy on the day"
+            : "That sounds good to me tbf. We can figure the rest out when we get there :)";
+          stamp = "SOUNDS GOOD";
+        }
+        $("#verdictTitle").textContent = title;
+        $("#verdictCopy").textContent = copy;
+        $("#verdictStamp").textContent = stamp;
+      }
+
+      function confetti() {
+        const colours = ["#2c4433", "#687b4d", "#8a965f", "#b85e47", "#dce3cc"];
+        for (let i = 0; i < 34; i++) {
+          const piece = document.createElement("i");
+          piece.className = "confetti-piece";
+          piece.style.left = `${Math.random() * 100}vw`;
+          piece.style.background = colours[i % colours.length];
+          piece.style.setProperty("--drift", `${(Math.random() - .5) * 180}px`);
+          piece.style.animationDelay = `${Math.random() * .35}s`;
+          document.body.appendChild(piece);
+          setTimeout(() => piece.remove(), 2400);
+        }
+      }
+
       function updateSummary() {
         const selected = selectedMissions();
 
@@ -1113,6 +1237,7 @@
         $("#summaryTime").textContent = $("#timePreference").selectedOptions[0].textContent;
         $("#summaryEnergy").textContent = $("#energy").selectedOptions[0].textContent;
         $("#summaryLocation").textContent = $("#location").selectedOptions[0].textContent;
+        updatePlanMeter();
       }
 
       function hideFormStatus() {
@@ -1282,65 +1407,79 @@
           return;
         }
 
-        const location = $("#location").value;
+        const pairKey = (...missions) => [...missions].sort().join("||");
+        const pairIdeas = {
+          [pairKey("Takeaway in bed", "Horror movie night")]: ["DINNER & EMOTIONAL DISTRESS", "Get something disgustingly large ordered then find a film that'll make us regret turning the lights off"],
+          [pairKey("Takeaway in bed", "Perle Rouge operations")]: ["LIQUIDS & SOLIDS", "Wine and takeaway. Nutritionally complete as far as I'm concerned"],
+          [pairKey("Takeaway in bed", "Sheffield wander")]: ["EARN OUR SCRAN", "Little wander first so we can pretend the massive takeaway afterwards is justified"],
+          [pairKey("Takeaway in bed", "Beetle spotting / weird field trip")]: ["FORAGING (NOT REALLY)", "Go look at some weird little creatures then come home and eat something that definitely came from Uber Eats lol"],
+          [pairKey("Takeaway in bed", "Twister and blanket shelter")]: ["METEOROLOGICALLY CONCERNING", "Twister on, takeaway ordered, absolutely fuck all chance we're leaving the house. Ideal really"],
+          [pairKey("Takeaway in bed", "Cosy sofa time")]: ["THE OBVIOUS ANSWER", "Food arrives. We get into bed. Society can continue without us for the evening"],
+          [pairKey("Takeaway in bed", "COD Zombies")]: ["THE 4AM SPECIAL", "'One more game' turns into twelve, the takeaway gets demolished, and suddenly it's 4am :')"],
+          [pairKey("COD Zombies", "Horror movie night")]: ["DESENSITISATION THERAPY", "Kill the undead for a bit then watch other people make significantly worse decisions around them"],
+          [pairKey("COD Zombies", "Perle Rouge operations")]: ["DRINK & REVIVE", "Wine and zombies. Every down after glass two can be blamed on the wine which is very convenient"],
+          [pairKey("COD Zombies", "Sheffield wander")]: ["TOUCH GRASS THEN UNTOUCH IT", "Briefly experience the outside world then get straight back inside and start shooting zombies"],
+          [pairKey("COD Zombies", "Beetle spotting / weird field trip")]: ["NERD SIDE QUEST", "Go inspect some little freaks outside then come home and shoot considerably less little freaks on COD"],
+          [pairKey("COD Zombies", "Twister and blanket shelter")]: ["MULTIPLE DISASTERS", "Zombies followed by tornadoes. Nice relaxing evening you've picked there babe"],
+          [pairKey("COD Zombies", "Cosy sofa time")]: ["RESPAWN POINT", "Zombies until we're both half asleep then migrate approximately three feet into bed"],
+          [pairKey("Horror movie night", "Perle Rouge operations")]: ["COURAGE JUICE", "Bottle of wine and something horrible on the telly. We'll see which one makes the film less scary"],
+          [pairKey("Horror movie night", "Sheffield wander")]: ["BAD IDEA AFTER DARK", "Go for a nice innocent wander then come back and deliberately frighten ourselves. Makes sense"],
+          [pairKey("Horror movie night", "Beetle spotting / weird field trip")]: ["LITTLE FREAKS NIGHT", "Look at weird shit outside, then come home and watch weird shit inside. Strong thematic consistency"],
+          [pairKey("Horror movie night", "Twister and blanket shelter")]: ["DOUBLE FEATURE FROM HELL", "Horror film then Twister. I hope you've cleared approximately four hours because we're apparently doing cinema"],
+          [pairKey("Horror movie night", "Cosy sofa time")]: ["SPOOKY LITTLE NIGHT IN", "Get something horrible on, get way too comfy, then act surprised when neither of us wants to go to sleep"],
+          [pairKey("Perle Rouge operations", "Sheffield wander")]: ["WINE WALK", "Wander somewhere vaguely nice, accidentally end up drinking wine. A completely unforeseeable sequence of events"],
+          [pairKey("Perle Rouge operations", "Beetle spotting / weird field trip")]: ["CULTURED INDIVIDUALS", "Look at bugs and weird old shit then go drink wine. Basically a museum date if you don't think about it"],
+          [pairKey("Perle Rouge operations", "Twister and blanket shelter")]: ["WINE & WEATHER", "Finally settle the outstanding wine debt while Bill Paxton screams about atmospheric pressure in the background"],
+          [pairKey("Perle Rouge operations", "Cosy sofa time")]: ["OUTSTANDING DEBT COLLECTION", "One bottle of Perle Rouge, then bed. Finally dealing with the important issues"],
+          [pairKey("Sheffield wander", "Beetle spotting / weird field trip")]: ["CREATURE FEATURE", "Go for a wander but stop every twelve seconds because one of us has found a cool bug, mushroom or bit of shit"],
+          [pairKey("Sheffield wander", "Twister and blanket shelter")]: ["WEATHER DEPENDENT", "Go for a wander then come home and watch weather significantly worse than whatever we just complained about"],
+          [pairKey("Sheffield wander", "Cosy sofa time")]: ["BRIEF OUTDOOR EXCURSION", "Touch grass for a respectable amount of time then immediately undo all that good work by getting into bed"],
+          [pairKey("Beetle spotting / weird field trip", "Twister and blanket shelter")]: ["NATURAL SCIENCES", "Bugs, mushrooms, tornadoes. David Attenborough would be so proud of us"],
+          [pairKey("Beetle spotting / weird field trip", "Cosy sofa time")]: ["SPECIMEN RECOVERY", "Go investigate little freaks then return home and become two larger little freaks under a duvet"],
+          [pairKey("Twister and blanket shelter", "Cosy sofa time")]: ["SHELTER IN PLACE", "Watch everyone get absolutely battered by tornadoes from the safety of bed. Thoughts and prayers x"]
+        };
 
-        // Prefer combos that fit the selected activities.
-        // For ties, favour an idea that suits the chosen location.
-        let bestIdea = null;
-        let bestScore = -1;
-
-        missionIdeas.forEach(idea => {
-          const overlap = idea.missions.filter(mission =>
-            selected.includes(mission)
-          ).length;
-
-          if (overlap < 2) return;
-
-          let score = overlap;
-
-          // Outings are a better fit for an outdoor location.
-          if (
-            location === "Out n about" &&
-            idea.missions.some(mission =>
-              ["Sheffield wander", "Perle Rouge operations",
-               "Beetle spotting / weird field trip"].includes(mission)
-            )
-          ) {
-            score += 0.5;
+        if (selected.length === 2) {
+          const idea = pairIdeas[pairKey(...selected)];
+          if (idea) {
+            showIdea({ title: idea[0], message: idea[1] });
+            return;
           }
-
-          // Home locations favour cosy activities.
-          if (
-            ["El", "Amy"].includes(location) &&
-            idea.missions.some(mission =>
-              ["Cosy sofa time", "Takeaway in bed",
-               "COD Zombies", "Horror movie night",
-               "Twister and blanket shelter"].includes(mission)
-            )
-          ) {
-            score += 0.5;
-          }
-
-          if (score > bestScore) {
-            bestIdea = idea;
-            bestScore = score;
-          }
-        });
-
-        if (bestIdea) {
-          showIdea(bestIdea);
-          return;
         }
 
-        // No prewritten combo matches? Make a suggestion from her choices.
         const selectedNames = missionCards
           .filter(card => selected.includes(card.dataset.mission))
           .map(card => $(".mission-name", card).textContent.trim());
 
+        const firstFew = selectedNames.slice(0, 3).join(", ").toLowerCase();
+
+        if (selected.length === 3) {
+          showIdea({
+            title: "THREE COURSE MEAL",
+            message: `Apparently we're doing ${firstFew}. Ambitious use of an evening but I'm backing us`
+          });
+          return;
+        }
+
+        if (selected.length === 4) {
+          showIdea({
+            title: "RIGHT CALM DOWN",
+            message: "Four things??? Amy this is meant to be a date not an itinerary lmao. We'll see how far we get"
+          });
+          return;
+        }
+
+        if (selected.length >= 7) {
+          showIdea({
+            title: "YOU'VE JUST CLICKED EVERYTHING HAVEN'T YOU",
+            message: "Yeah alright. We'll simply spend 14 consecutive hours together apparently. Fine by me x"
+          });
+          return;
+        }
+
         showIdea({
-          title: "A LITTLE BIT OF EVERYTHING",
-          message:
-            `So we're thinking ${selectedNames.join(", ").toLowerCase()}. Honestly, that's a pretty good evening. We'll make it up as we go along, inevitably get distracted, and call that the plan.`
+          title: "BIT AMBITIOUS BUT OKAY",
+          message: `${selected.length} things on the agenda apparently. We're absolutely not getting through all that but I respect the optimism`
         });
       }
 
@@ -1543,6 +1682,7 @@
           }
 
           lastCopyText = buildProposalText();
+          confetti();
 
           showFormStatus(
             "SENT OVER",
@@ -1570,7 +1710,7 @@
           ).forEach(input => input.remove());
 
           submitButton.disabled = false;
-          submitButton.textContent = "Send over the idea";
+          submitButton.textContent = "SEND IT";
         }
       });
 
@@ -1607,6 +1747,34 @@
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
       }
+
+      missionCards.forEach(card => {
+        card.addEventListener("pointermove", event => {
+          const rect = card.getBoundingClientRect();
+          card.style.setProperty("--mx", `${event.clientX - rect.left}px`);
+          card.style.setProperty("--my", `${event.clientY - rect.top}px`);
+        });
+      });
+
+      window.addEventListener("scroll", () => {
+        const max = document.documentElement.scrollHeight - innerHeight;
+        $("#progressBar").style.width = `${max > 0 ? (scrollY / max) * 100 : 0}%`;
+      }, { passive: true });
+
+      const geoffLines = [
+        "Geoff has reviewed the paperwork. He remains deliberately vague.",
+        "Geoff says: acceptable, provided his terms and conditions are respected.",
+        "Geoff has declined to comment at this time.",
+        "Geoff approval status: spiritually yes, legally unclear.",
+        "Geoff requests one (1) administrative fee, payable in treats."
+      ];
+      $("#geoffButton").addEventListener("click", () => {
+        const button = $("#geoffButton");
+        button.dataset.mood = "approved";
+        button.textContent = "😼";
+        toast(geoffLines[Math.floor(Math.random() * geoffLines.length)]);
+        setTimeout(() => { button.textContent = "🐈"; button.dataset.mood = ""; }, 1800);
+      });
 
       updateSummary();
     })();
