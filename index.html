@@ -797,6 +797,32 @@
       .geoff-corner { width:42px; height:42px; font-size:20px; }
     }
 
+    /* Decision maker */
+    .decider-tabs { display:flex; gap:8px; margin:18px 0 12px; }
+    .decider-tab { flex:1; min-height:46px; border:1px solid var(--line); border-radius:4px; background:var(--card); color:var(--forest); font:500 10px var(--mono); }
+    .decider-tab[aria-pressed="true"] { border-color:var(--moss); background:var(--sage); box-shadow:inset 0 0 0 1px var(--moss); }
+    .decider-box { padding:20px; border:1px solid var(--sage-dark); border-radius:5px; background:var(--sage); text-align:center; }
+    .decider-result-label { margin:0 0 8px; color:var(--moss); font:500 9px var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+    .decider-result { margin:0; color:var(--forest); font-size:clamp(2rem,8vw,3.4rem); font-weight:700; line-height:1; letter-spacing:-.06em; overflow-wrap:anywhere; }
+    .decider-comment { min-height:1.7em; margin:12px auto 0; max-width:540px; color:#59614f; font-size:12px; line-height:1.7; }
+    .decider-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:16px; }
+    .decider-pool { margin-top:14px; padding:15px; border:1px solid var(--line); border-radius:5px; background:var(--card); }
+    .decider-pool textarea { min-height:180px; }
+    .decider-pool-top { display:flex; justify-content:space-between; gap:12px; align-items:baseline; margin-bottom:8px; }
+    .decider-pool-count { color:var(--muted); font:9px var(--mono); }
+    .decider-shell { border:1px solid var(--line); border-radius:5px; background:var(--card); overflow:hidden; }
+    .decider-launch { width:100%; display:flex; align-items:center; justify-content:space-between; gap:18px; padding:18px 20px; border:0; background:var(--card); color:var(--forest); text-align:left; }
+    .decider-launch:hover { background:var(--sage); }
+    .decider-launch-copy { display:grid; gap:4px; }
+    .decider-launch-copy strong { font-size:16px; }
+    .decider-launch-copy span { color:var(--muted); font-size:11px; line-height:1.5; font-weight:400; }
+    .decider-launch-arrow { flex:0 0 auto; font:500 18px var(--mono); transition:transform .2s ease; }
+    .decider-shell.open .decider-launch-arrow { transform:rotate(180deg); }
+    .decider-content { padding:0 20px 20px; }
+    .decider-content[hidden] { display:none; }
+    .decider-jump { display:inline-flex; align-items:center; gap:6px; color:var(--moss); font:500 9px var(--mono); text-decoration:none; letter-spacing:.04em; }
+    .decider-jump:hover { text-decoration:underline; }
+
   </style>
 </head>
 
@@ -807,7 +833,7 @@
       <span class="brand-mark" aria-hidden="true">✳</span>
       <span>TIME WASTER 3000</span>
     </a>
-    <span class="status">WIP, naturally</span>
+    <div class="status">WIP, naturally · <a class="decider-jump" href="#decider">CAN'T DECIDE?</a></div>
   </header>
 
   <main id="top">
@@ -941,6 +967,7 @@
           </div>
         </div>
       </section>
+
 
       <section class="section" id="date">
         <div class="wrap">
@@ -1090,6 +1117,53 @@
         </div>
       </section>
     </form>
+    <section class="section" id="decider">
+      <div class="wrap">
+        <p class="eyebrow">Emergency decision department</p>
+        <div class="decider-shell" id="deciderShell">
+          <button class="decider-launch" type="button" id="deciderLaunch" aria-expanded="false" aria-controls="deciderContent">
+            <span class="decider-launch-copy">
+              <strong>CAN'T DECIDE?</strong>
+              <span>Food or telly causing an argument again? Let the machine sort it.</span>
+            </span>
+            <span class="decider-launch-arrow" aria-hidden="true">↓</span>
+          </button>
+          <div class="decider-content" id="deciderContent" hidden>
+            <h2 class="section-title">Just pick one<br>for us</h2>
+            <p class="section-copy">Food or something to watch. Hit the button and we're legally not allowed to spend another 45 minutes going “I don't mind, what do you fancy?”</p>
+
+            <div class="decider-tabs" role="group" aria-label="Decision type">
+              <button class="decider-tab" type="button" data-decider="food" aria-pressed="true">🍜 WHAT ARE WE EATING?</button>
+              <button class="decider-tab" type="button" data-decider="watch" aria-pressed="false">📺 WHAT ARE WE WATCHING?</button>
+            </div>
+
+            <div class="decider-box" aria-live="polite">
+              <p class="decider-result-label" id="deciderLabel">TONIGHT'S EXTREMELY BINDING DECISION</p>
+              <p class="decider-result" id="deciderResult">↓ Hit the button</p>
+              <p class="decider-comment" id="deciderComment">No negotiations until it's actually picked something.</p>
+              <div class="decider-actions">
+                <button class="btn" type="button" id="decideButton">FUCK IT, DECIDE FOR US</button>
+                <button class="btn secondary" type="button" id="rerollButton" disabled>ONE MORE GO</button>
+                <button class="btn secondary" type="button" id="togglePoolButton">EDIT THE LIST</button>
+              </div>
+            </div>
+
+            <div class="decider-pool hidden" id="deciderPool">
+              <div class="decider-pool-top">
+                <span class="field-label" style="margin:0">One option per line</span>
+                <span class="decider-pool-count" id="deciderPoolCount"></span>
+              </div>
+              <textarea class="control" id="deciderPoolText" spellcheck="false"></textarea>
+              <p class="field-help">Change this however you want. It saves in this browser, so you can slowly build a massive list of stuff you actually like.</p>
+              <div class="button-row">
+                <button class="btn" type="button" id="savePoolButton">SAVE LIST</button>
+                <button class="btn secondary" type="button" id="resetPoolButton">RESET DEFAULTS</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="footer">
@@ -1412,7 +1486,7 @@
           [pairKey("Takeaway in bed", "Horror movie night")]: ["DINNER & EMOTIONAL DISTRESS", "Get something disgustingly large ordered then find a film that'll make us regret turning the lights off"],
           [pairKey("Takeaway in bed", "Perle Rouge operations")]: ["LIQUIDS & SOLIDS", "Wine and takeaway. Nutritionally complete as far as I'm concerned"],
           [pairKey("Takeaway in bed", "Sheffield wander")]: ["EARN OUR SCRAN", "Little wander first so we can pretend the massive takeaway afterwards is justified"],
-          [pairKey("Takeaway in bed", "Beetle spotting / weird field trip")]: ["FORAGING (NOT REALLY)", "Go look at some weird little creatures then come home and eat something that definitely came from Uber Eats lol"],
+          [pairKey("Takeaway in bed", "Beetle spotting / weird field trip")]: ["FORAGING (NOT REALLY)", "Go look at some weird little creatures then come home and eat something that definitely came from Uber Eats"],
           [pairKey("Takeaway in bed", "Twister and blanket shelter")]: ["METEOROLOGICALLY CONCERNING", "Twister on, takeaway ordered, absolutely fuck all chance we're leaving the house. Ideal really"],
           [pairKey("Takeaway in bed", "Cosy sofa time")]: ["THE OBVIOUS ANSWER", "Food arrives. We get into bed. Society can continue without us for the evening"],
           [pairKey("Takeaway in bed", "COD Zombies")]: ["THE 4AM SPECIAL", "'One more game' turns into twelve, the takeaway gets demolished, and suddenly it's 4am :')"],
@@ -1775,6 +1849,111 @@
         toast(geoffLines[Math.floor(Math.random() * geoffLines.length)]);
         setTimeout(() => { button.textContent = "🐈"; button.dataset.mood = ""; }, 1800);
       });
+
+
+      const deciderLaunch = $("#deciderLaunch");
+      const deciderContent = $("#deciderContent");
+      const deciderShell = $("#deciderShell");
+      deciderLaunch.addEventListener("click", () => {
+        const opening = deciderContent.hidden;
+        deciderContent.hidden = !opening;
+        deciderLaunch.setAttribute("aria-expanded", String(opening));
+        deciderShell.classList.toggle("open", opening);
+      });
+
+      // The important bit: stop saying "I don't mind" for 45 minutes.
+      const deciderDefaults = {
+        food: [
+          "Chinese", "Indian", "Thai", "Pizza", "Burgers", "Kebab", "Sushi",
+          "Ramen", "Korean", "Mexican", "Greek", "Fried chicken", "Fish & chips",
+          "Pasta", "Vietnamese", "Loaded fries", "Wings", "Breakfast for tea",
+          "Co Op meal deal picnic", "Something from the freezer and call it tapas",
+          "Whatever has the most obscene Uber Eats discount"
+        ],
+        watch: [
+          "Twister (1996)", "Twisters", "It's Always Sunny in Philadelphia",
+          "A horror film neither of us has seen", "A horror film we've already seen 14 times",
+          "A terrible disaster film", "A stupid 2000s comedy", "A proper shit creature feature",
+          "Something found-footage", "A slasher", "A paranormal horror", "A zombie film",
+          "A comfort film", "A film we keep saying we'll watch", "A random Netflix horror",
+          "One episode of something (this is a lie)", "A documentary about something weird",
+          "A catastrophically bad film with good reviews", "Something under 100 minutes",
+          "Dealer's choice: scroll until one of us says STOP"
+        ]
+      };
+
+      let deciderMode = "food";
+      let lastDeciderPick = "";
+
+      function deciderStorageKey(mode) { return `timeWaster3000_${mode}Pool`; }
+
+      function getDeciderPool(mode = deciderMode) {
+        try {
+          const saved = JSON.parse(localStorage.getItem(deciderStorageKey(mode)));
+          if (Array.isArray(saved) && saved.length) return saved;
+        } catch (_) {}
+        return [...deciderDefaults[mode]];
+      }
+
+      function updateDeciderEditor() {
+        const pool = getDeciderPool();
+        $("#deciderPoolText").value = pool.join("\n");
+        $("#deciderPoolCount").textContent = `${pool.length} OPTIONS`;
+      }
+
+      function setDeciderMode(mode) {
+        deciderMode = mode;
+        $$(".decider-tab").forEach(tab => tab.setAttribute("aria-pressed", String(tab.dataset.decider === mode)));
+        $("#deciderResult").textContent = "↓ Hit the button";
+        $("#deciderComment").textContent = mode === "food"
+          ? "Whatever comes out is what we're getting. Probably. >:)"
+          : "The sacred algorithm has impeccable taste and cannot be questioned :)";
+        $("#rerollButton").disabled = true;
+        lastDeciderPick = "";
+        updateDeciderEditor();
+      }
+
+      function makeDecision() {
+        const pool = getDeciderPool();
+        if (!pool.length) return;
+        let pick = pool[Math.floor(Math.random() * pool.length)];
+        if (pool.length > 1) {
+          while (pick === lastDeciderPick) pick = pool[Math.floor(Math.random() * pool.length)];
+        }
+        lastDeciderPick = pick;
+        $("#deciderResult").textContent = pick;
+        const comments = deciderMode === "food"
+          ? ["There. Sorted. Do NOT open Uber Eats and start browsing again.", "The machine has spoken. Get the scran ordered!", "Decision made. Any objections should've been submitted before pressing the massive button.", "Yep that'll do. I'm hungry."]
+          : ["There. Put it on before we somehow end up scrolling for another hour.", "No checking Rotten Tomatoes now. We've committed.", "Sorted. Get comfy n put it on."];
+        $("#deciderComment").textContent = comments[Math.floor(Math.random() * comments.length)];
+        $("#rerollButton").disabled = false;
+      }
+
+      $$(".decider-tab").forEach(tab => tab.addEventListener("click", () => setDeciderMode(tab.dataset.decider)));
+      $("#decideButton").addEventListener("click", makeDecision);
+      $("#rerollButton").addEventListener("click", makeDecision);
+      $("#togglePoolButton").addEventListener("click", () => {
+        $("#deciderPool").classList.toggle("hidden");
+        updateDeciderEditor();
+      });
+      $("#savePoolButton").addEventListener("click", () => {
+        const items = $("#deciderPoolText").value.split("\n").map(x => x.trim()).filter(Boolean);
+        if (!items.length) { toast("Give me at least one option or I've got fuck all to decide between"); return; }
+        localStorage.setItem(deciderStorageKey(deciderMode), JSON.stringify([...new Set(items)]));
+        updateDeciderEditor();
+        toast(`${deciderMode === "food" ? "Food" : "Watch"} list saved :)`);
+      });
+      $("#resetPoolButton").addEventListener("click", () => {
+        localStorage.removeItem(deciderStorageKey(deciderMode));
+        updateDeciderEditor();
+        toast("Back to the default list");
+      });
+      $("#deciderPoolText").addEventListener("input", () => {
+        const count = $("#deciderPoolText").value.split("\n").map(x => x.trim()).filter(Boolean).length;
+        $("#deciderPoolCount").textContent = `${count} OPTIONS`;
+      });
+      updateDeciderEditor();
+
 
       updateSummary();
     })();
